@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DompetKu - Catatan Keuangan Pribadi</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#059669" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-6 sm:py-8">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          Rp
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">DompetKu</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Catat pemasukan & pengeluaran pribadi (Cash & Non-Cash)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnExportCsv" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-sm transition">
+          Export Excel (CSV)
+        </button>
+      </div>
+    </header>
+
+    <!-- Dashboard Ringkasan -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
+      <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm sm:col-span-2 lg:col-span-1">
+        <p class="text-xs text-slate-300 font-medium mb-1">Total Uang Dimiliki</p>
+        <p id="totalSaldo" class="text-xl font-bold tabular-nums">Rp0</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium mb-1">Saldo Cash (Tunai)</p>
+        <p id="saldoCash" class="text-lg font-bold text-slate-800 tabular-nums">Rp0</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium mb-1">Saldo Non-Cash</p>
+        <p id="saldoNonCash" class="text-lg font-bold text-slate-800 tabular-nums">Rp0</p>
+      </div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-emerald-700 font-medium mb-1">Total Pemasukan</p>
+        <p id="totalPemasukan" class="text-lg font-bold text-emerald-700 tabular-nums">Rp0</p>
+      </div>
+      <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-rose-700 font-medium mb-1">Total Pengeluaran</p>
+        <p id="totalPengeluaran" class="text-lg font-bold text-rose-700 tabular-nums">Rp0</p>
+      </div>
+    </section>
+
+    <!-- Form Tambah / Edit Transaksi -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <h2 id="formTitle" class="text-base font-semibold text-slate-900">Catat Transaksi Baru</h2>
+        <button id="btnOpenCatModal" type="button" class="text-xs font-medium text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition self-start sm:self-auto">
+          + Kategori Baru
+        </button>
+      </div>
+
+      <form id="txForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <input type="hidden" id="editId" value="" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal</label>
+          <input type="date" id="txDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Tipe Transaksi</label>
+          <select id="txType" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="Pengeluaran">Pengeluaran</option>
+            <option value="Pemasukan">Pemasukan</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Kategori</label>
+          <select id="txCategory" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Metode</label>
+          <select id="txMethod" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="Cash">Cash (Tunai)</option>
+            <option value="Non-Cash">Non-Cash (Bank/E-Wallet)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Nominal (Rp)</label>
+          <input type="number" id="txAmount" min="1" step="1" required placeholder="Contoh: 25000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Keterangan</label>
+          <input type="text" id="txNote" placeholder="Misal: Makan siang" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="sm:col-span-2 lg:col-span-6 flex items-center justify-end gap-2 pt-1">
+          <button type="button" id="btnCancelEdit" class="hidden px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            Batal Edit
+          </button>
+          <button type="submit" id="btnSubmit" class="px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition">
+            Simpan Transaksi
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tabel Riwayat ala Excel + Filter -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="p-4 border-b border-slate-200 bg-slate-50/70">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input type="text" id="filterSearch" placeholder="Cari keterangan..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="month" id="filterMonth" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <select id="filterMethod" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="">Semua Metode</option>
+            <option value="Cash">Cash</option>
+            <option value="Non-Cash">Non-Cash</option>
+          </select>
+          <select id="filterCategory" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="">Semua Kategori</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider">
+            <tr>
+              <th class="px-4 py-3 border-b border-r border-slate-200">Tanggal</th>
+              <th class="px-4 py-3 border-b border-r border-slate-200">Tipe</th>
+              <th class="px-4 py-3 border-b border-r border-slate-200">Kategori</th>
+              <th class="px-4 py-3 border-b border-r border-slate-200">Metode</th>
+              <th class="px-4 py-3 border-b border-r border-slate-200">Keterangan</th>
+              <th class="px-4 py-3 border-b border-r border-slate-200 text-right">Nominal</th>
+              <th class="px-4 py-3 border-b border-slate-200 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Tambah Kategori -->
+  <div id="catModal" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl">
+      <h3 class="text-base font-semibold text-slate-900 mb-3">Tambah Kategori Pengeluaran Baru</h3>
+      <input type="text" id="newCatInput" placeholder="Contoh: Hobi, Kesehatan..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-4" />
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btnCloseCatModal" class="px-4 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+        <button type="button" id="btnSaveCat" class="px-4 py-2 text-sm text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg font-medium">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_TX = 'dompetku_transactions_v1';
+    const STORAGE_CAT = 'dompetku_expense_categories_v1';
+
+    const DEFAULT_INCOME_CATS = ['Uang Saku', 'Gaji', 'Bonus', 'Hadiah', 'Lainnya'];
+    const DEFAULT_EXPENSE_CATS = ['Makan & Minum', 'Transportasi', 'Belanja', 'Tagihan', 'Lainnya'];
+
+    let transactions = JSON.parse(localStorage.getItem(STORAGE_TX) || '[]');
+    let expenseCategories = JSON.parse(localStorage.getItem(STORAGE_CAT) || JSON.stringify(DEFAULT_EXPENSE_CATS));
+
+    const el = (id) => document.getElementById(id);
+
+    const formatRupiah = (num) => {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        maximumFractionDigits: 0
+      }).format(num || 0);
+    };
+
+    const saveState = () => {
+      localStorage.setItem(STORAGE_TX, JSON.stringify(transactions));
+      localStorage.setItem(STORAGE_CAT, JSON.stringify(expenseCategories));
+    };
+
+    const populateCategorySelect = (selectedVal = '') => {
+      const type = el('txType').value;
+      const cats = type === 'Pemasukan' ? DEFAULT_INCOME_CATS : expenseCategories;
+      el('txCategory').innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (selectedVal && cats.includes(selectedVal)) {
+        el('txCategory').value = selectedVal;
+      }
+
+      const allCats = [...new Set([...DEFAULT_INCOME_CATS, ...expenseCategories])];
+      const currentFilter = el('filterCategory').value;
+      el('filterCategory').innerHTML = '<option value="">Semua Kategori</option>' +
+        allCats.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (allCats.includes(currentFilter)) {
+        el('filterCategory').value = currentFilter;
+      }
+    };
+
+    const updateDashboard = () => {
+      let cashIn = 0, cashOut = 0, nonCashIn = 0, nonCashOut = 0;
+      transactions.forEach(t => {
+        const amt = Number(t.amount) || 0;
+        if (t.type === 'Pemasukan') {
+          if (t.method === 'Cash') cashIn += amt;
+          else nonCashIn += amt;
+        } else {
+          if (t.method === 'Cash') cashOut += amt;
+          else nonCashOut += amt;
+        }
+      });
+      const saldoCash = cashIn - cashOut;
+      const saldoNonCash = nonCashIn - nonCashOut;
+      const totalSaldo = saldoCash + saldoNonCash;
+      el('totalSaldo').textContent = formatRupiah(totalSaldo);
+      el('saldoCash').textContent = formatRupiah(saldoCash);
+      el('saldoNonCash').textContent = formatRupiah(saldoNonCash);
+      el('totalPemasukan').textContent = formatRupiah(cashIn + nonCashIn);
+      el('totalPengeluaran').textContent = formatRupiah(cashOut + nonCashOut);
+    };
+
+    const getFilteredTransactions = () => {
+      const q = el('filterSearch').value.trim().toLowerCase();
+      const month = el('filterMonth').value;
+      const method = el('filterMethod').value;
+      const cat = el('filterCategory').value;
+
+      return transactions.filter(t => {
+        if (q && !(t.note || '').toLowerCase().includes(q) && !(t.category || '').toLowerCase().includes(q)) return false;
+        if (month && !(t.date || '').startsWith(month)) return false;
+        if (method && t.method !== method) return false;
+        if (cat && t.category !== cat) return false;
+        return true;
+      }).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+    };
+
+    const renderTable = () => {
+      const rows = getFilteredTransactions();
+      const tbody = el('txTableBody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada transaksi yang sesuai.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(t => {
+        const isIncome = t.type === 'Pemasukan';
+        const badgeClass = isIncome
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : 'bg-rose-50 text-rose-700 border-rose-200';
+        const amountClass = isIncome ? 'text-emerald-700' : 'text-rose-700';
+        const sign = isIncome ? '+' : '-';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 border-r border-slate-200 whitespace-nowrap">${t.date}</td>
+            <td class="px-4 py-2.5 border-r border-slate-200 whitespace-nowrap">
+              <span class="px-2 py-0.5 text-xs font-medium rounded-full border ${badgeClass}">${t.type}</span>
+            </td>
+            <td class="px-4 py-2.5 border-r border-slate-200 whitespace-nowrap">${t.category}</td>
+            <td class="px-4 py-2.5 border-r border-slate-200 whitespace-nowrap">${t.method}</td>
+            <td class="px-4 py-2.5 border-r border-slate-200">${t.note || '-'}</td>
+            <td class="px-4 py-2.5 border-r border-slate-200 text-right font-semibold tabular-nums whitespace-nowrap ${amountClass}">${sign}${formatRupiah(t.amount)}</td>
+            <td class="px-4 py-2.5 text-center whitespace-nowrap">
+              <button onclick="editTx(${t.id})" class="text-xs font-medium text-sky-700 hover:underline mr-2">Edit</button>
+              <button onclick="deleteTx(${t.id})" class="text-xs font-medium text-rose-600 hover:underline">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    const resetForm = () => {
+      el('editId').value = '';
+      el('txForm').reset();
+      el('txDate').value = new Date().toISOString().split('T')[0];
+      el('formTitle').textContent = 'Catat Transaksi Baru';
+      el('btnSubmit').textContent = 'Simpan Transaksi';
+      el('btnCancelEdit').classList.add('hidden');
+      populateCategorySelect();
+    };
+
+    window.editTx = (id) => {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      el('editId').value = tx.id;
+      el('txDate').value = tx.date;
+      el('txType').value = tx.type;
+      populateCategorySelect(tx.category);
+      el('txMethod').value = tx.method;
+      el('txAmount').value = tx.amount;
+      el('txNote').value = tx.note || '';
+      el('formTitle').textContent = 'Edit Transaksi';
+      el('btnSubmit').textContent = 'Update Transaksi';
+      el('btnCancelEdit').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.deleteTx = (id) => {
+      transactions = transactions.filter(t => t.id !== id);
+      saveState();
+      updateDashboard();
+      renderTable();
+    };
+
+    el('txType').addEventListener('change', () => populateCategorySelect());
+    el('btnCancelEdit').addEventListener('click', resetForm);
+
+    el('txForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = el('editId').value;
+      const data = {
+        id: editId ? Number(editId) : Date.now(),
+        date: el('txDate').value,
+        type: el('txType').value,
+        category: el('txCategory').value,
+        method: el('txMethod').value,
+        amount: Number(el('txAmount').value),
+        note: el('txNote').value.trim()
+      };
+      if (editId) {
+        transactions = transactions.map(t => t.id === data.id ? data : t);
+      } else {
+        transactions.push(data);
+      }
+      saveState();
+      updateDashboard();
+      renderTable();
+      resetForm();
+    });
+
+    ['filterSearch', 'filterMonth', 'filterMethod', 'filterCategory'].forEach(id => {
+      el(id).addEventListener('input', renderTable);
+      el(id).addEventListener('change', renderTable);
+    });
+
+    el('btnOpenCatModal').addEventListener('click', () => {
+      el('catModal').classList.remove('hidden');
+      el('newCatInput').focus();
+    });
+    el('btnCloseCatModal').addEventListener('click', () => {
+      el('catModal').classList.add('hidden');
+      el('newCatInput').value = '';
+    });
+    el('btnSaveCat').addEventListener('click', () => {
+      const val = el('newCatInput').value.trim();
+      if (val && !expenseCategories.includes(val)) {
+        expenseCategories.push(val);
+        saveState();
+        el('txType').value = 'Pengeluaran';
+        populateCategorySelect(val);
+      }
+      el('catModal').classList.add('hidden');
+      el('newCatInput').value = '';
+    });
+
+    el('btnExportCsv').addEventListener('click', () => {
+      const headers = ['Tanggal', 'Tipe Transaksi', 'Kategori', 'Metode', 'Keterangan', 'Nominal'];
+      const rows = getFilteredTransactions().map(t => [
+        t.date,
+        t.type,
+        t.category,
+        t.method,
+        `"${(t.note || '').replace(/"/g, '""')}"`,
+        t.amount
+      ]);
+      const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `DompetKu_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Init
+    el('txDate').value = new Date().toISOString().split('T')[0];
+    populateCategorySelect();
+    updateDashboard();
+    renderTable();
+
+    // Register Service Worker for PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
